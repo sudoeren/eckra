@@ -13,6 +13,7 @@ const {
   fetchBedrockModels,
   fetchOpenCodeGoModels,
   fetchOllamaCloudModels,
+  generateConflictResolution,
 } = require("../src/helpers/ai");
 const configHelper = require("../src/helpers/config");
 
@@ -46,6 +47,66 @@ describe("AI Helper", () => {
 
     configHelper.getConfig.mockReturnValue({});
     expect(formatDiffForPrompt(diff)).toBe(diff);
+  });
+
+  test("redacts secrets from the diff before it reaches the provider", async () => {
+    configHelper.getConfig.mockReturnValue({
+      aiProvider: "openai",
+      openaiApiKey: "sk-test",
+    });
+    axios.post.mockResolvedValue({
+      data: { choices: [{ message: { content: "feat: x" } }] },
+    });
+    const key = "AKIA" + "ABCDEFGHIJKLMNOP";
+
+    await generateCommitMessage(`+const k = "${key}";`, mockFiles);
+
+    const sent = JSON.stringify(axios.post.mock.calls[0][1].messages);
+    expect(sent).not.toContain(key);
+    expect(sent).toContain("[REDACTED:aws-access-key]");
+  });
+
+  test("rejects a conflict resolution that echoes a redacted secret", async () => {
+    configHelper.getConfig.mockReturnValue({
+      aiProvider: "openai",
+      openaiApiKey: "sk-test",
+    });
+    axios.post.mockResolvedValue({
+      data: {
+        choices: [
+          {
+            message: {
+              content:
+                '=== EXPLANATION ===\nkept it\n=== RESOLUTION 1 ===\nconst k = "[REDACTED:aws-access-key]";\n=== END ===',
+            },
+          },
+        ],
+      },
+    });
+
+    await expect(
+      generateConflictResolution({
+        file: "a.js",
+        description: "conflict",
+        count: 1,
+      })
+    ).rejects.toThrow("hidden from the AI");
+  });
+
+  test("redactSecrets=false sends the diff untouched", async () => {
+    configHelper.getConfig.mockReturnValue({
+      aiProvider: "openai",
+      openaiApiKey: "sk-test",
+      redactSecrets: "false",
+    });
+    axios.post.mockResolvedValue({
+      data: { choices: [{ message: { content: "feat: x" } }] },
+    });
+    const key = "AKIA" + "ABCDEFGHIJKLMNOP";
+
+    await generateCommitMessage(`+const k = "${key}";`, mockFiles);
+
+    expect(JSON.stringify(axios.post.mock.calls[0][1].messages)).toContain(key);
   });
 
   test("should call OpenAI API correctly", async () => {

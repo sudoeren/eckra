@@ -2,6 +2,11 @@ const axios = require("axios");
 const { getConfig, DEFAULT_CONFIG, normalizeUrl } = require("./config");
 const { MODEL_KEY_BY_PROVIDER } = require("./providers");
 const { compactDiff } = require("./patch");
+const {
+  redactMessages,
+  containsRedaction,
+  isRedactionDisabled,
+} = require("./secrets");
 
 const COMMIT_FORMATS = [
   "plain",
@@ -136,6 +141,8 @@ async function callProvider(
   max_tokens = 100
 ) {
   const config = getConfig();
+  // Never ship credentials from a diff or file to a third-party provider.
+  if (!isRedactionDisabled(config)) messages = redactMessages(messages);
   let url, headers, body;
 
   switch (provider) {
@@ -1422,7 +1429,13 @@ One or two sentences per conflict on what you kept and why. Flag anything the us
   ];
 
   const content = await callProvider(config.aiProvider, messages, 0.2, 2500);
-  return parseConflictResponse(content, count);
+  const result = parseConflictResponse(content, count);
+  if (result.resolutions.some(containsRedaction)) {
+    throw new Error(
+      "These conflicts contain a secret that was hidden from the AI; resolve them manually."
+    );
+  }
+  return result;
 }
 
 /**

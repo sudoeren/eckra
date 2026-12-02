@@ -264,13 +264,15 @@ async function easyWorkflow({ pr: openPr = false } = {}) {
     return;
   }
 
+  const diff = await getStagedDiff();
+  if (!(await commit().confirmNoSecrets(diff))) return;
+
   // 2. Generate the AI message
   let message;
   const spinAi = spinner("Generating AI commit message...");
   spinAi.start();
 
   try {
-    const diff = await getStagedDiff();
     const status = await getGitStatus();
     message = await generateCommitMessage(diff, status.staged);
     spinAi.stop();

@@ -7,6 +7,7 @@ const {
 const { generateCommitSuggestions } = require("../../helpers/ai");
 const { copyToClipboard } = require("../../helpers/clipboard");
 const { filterDiff, filterFilesList } = require("../../helpers/patch");
+const { findSecrets } = require("../../helpers/secrets");
 const { s, pause } = require("../common");
 const {
   open,
@@ -50,6 +51,51 @@ async function askForManualMessage(promptMessage) {
     },
   ]);
   return manual ? manual.trim() : "";
+}
+
+/**
+ * Warn when the staged diff adds something that looks like a credential.
+ * Returns true to go on with the commit. With `yes` (no prompts) it refuses,
+ * so an unattended commit can't put a key into history.
+ */
+async function confirmNoSecrets(diff, { yes = false } = {}) {
+  const findings = findSecrets(diff);
+  if (findings.length === 0) return true;
+
+  console.log(
+    s.warning("\n  ⚠ The staged changes look like they contain secrets:\n")
+  );
+  for (const { file, line, kind } of findings.slice(0, 10)) {
+    const where = file ? `${file}${line ? `:${line}` : ""}` : "(unknown file)";
+    console.log(s.text(`    ${where}  `) + s.muted(kind));
+  }
+  if (findings.length > 10) {
+    console.log(s.muted(`    …and ${findings.length - 10} more`));
+  }
+  console.log(
+    s.muted(
+      "\n  They were hidden from the AI, but committing puts them in git history.\n"
+    )
+  );
+
+  if (yes) {
+    console.log(
+      s.error(
+        "  Not committing. Remove the secrets, or re-run without --yes to commit anyway."
+      )
+    );
+    return false;
+  }
+
+  const { proceed } = await prompt([
+    {
+      type: "confirm",
+      name: "proceed",
+      message: s.warning("Commit anyway?"),
+      default: false,
+    },
+  ]);
+  return proceed;
 }
 
 /**
@@ -112,14 +158,18 @@ async function doCommit(info, opts = {}) {
     }
   }
 
+  const diff = await getStagedDiff();
+  if (!noCommit && !clipboard && !(await confirmNoSecrets(diff, { yes }))) {
+    await pause();
+    return;
+  }
+
   // 1. Generate the message
   let message;
   const spin = spinner("Generating AI commit message...");
   spin.start();
 
   try {
-    const diff = await getStagedDiff();
-
     const excluded = exclude
       ? String(exclude)
           .split(",")
@@ -220,4 +270,4 @@ async function doCommit(info, opts = {}) {
   }
 }
 
-module.exports = { doCommit };
+module.exports = { doCommit, confirmNoSecrets };

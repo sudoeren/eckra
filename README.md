@@ -35,6 +35,7 @@ eckra is an interactive, AI-powered Git management tool. It writes context-aware
 - **Multiple providers & accounts**: save several provider configurations side by side (e.g. two OpenAI accounts plus OpenRouter) and switch anytime from Settings or `eckra provider use`
 - **Select & edit** any suggestion before committing
 - **Choose your commit format**: `plain`, `conventional`, `conventional+body`, `gitmoji`, or `subject+body` (picked during setup, changeable in Settings or per-commit with `--type`)
+- **Secret guard**: API keys, tokens and private keys are redacted before anything reaches the AI provider, and committing a diff that adds one asks for confirmation first
 - **Staged diff review** with syntax highlighting
 - **Git Graph**: VS Code-style commit graph across all branches, with per-lane colors, pagination, and commit inspection
 - **Project story**: AI timeline of your commit history
@@ -336,7 +337,7 @@ eckra config path               # Config file path
 > [!NOTE]
 > Add `--local` to target the project's `.eckrarc` instead. This file is gitignored as it can hold API keys.
 
-A few useful keys: `commitType` (commit message format), `subjectMaxLength` (max subject characters, default 50), `maxDiffChars` (how much of the diff the AI sees, default 6000; larger diffs are shortened per file and lock files are summarized), `locale` (language for messages, default `en`), `timeout` (AI request timeout in ms, default 30000), and `activeAiConnection` (the saved connection in use). Provider credentials and models live inside named connections. Manage them with `eckra provider` / `eckra model`, not `eckra config set` (which now rejects those keys with guidance). If you are upgrading from an older version, existing flat settings are migrated automatically into a `default` connection on first run and the old keys are kept for downgrade safety.
+A few useful keys: `commitType` (commit message format), `subjectMaxLength` (max subject characters, default 50), `maxDiffChars` (how much of the diff the AI sees, default 6000; larger diffs are shortened per file and lock files are summarized), `locale` (language for messages, default `en`), `timeout` (AI request timeout in ms, default 30000), `redactSecrets` (hide API keys, tokens and private keys from everything sent to the AI provider, default `true`), and `activeAiConnection` (the saved connection in use). Provider credentials and models live inside named connections. Manage them with `eckra provider` / `eckra model`, not `eckra config set` (which now rejects those keys with guidance). If you are upgrading from an older version, existing flat settings are migrated automatically into a `default` connection on first run and the old keys are kept for downgrade safety.
 
 ### Theme
 
@@ -392,7 +393,7 @@ eckra suggest -x "dist/"         # Exclude files from the analysis
 - **Ollama errors**: make sure the server is running (`ollama serve`) and the model is pulled: `ollama pull qwen3.5:2b`.
 - **401 Unauthorized**: the API key is wrong or expired. Re-enter it in **More > Settings** or set it via `eckra config set <key> <value>`.
 - **AI returns a warning or empty message**: some providers flag safe content; try a different model or check the provider's dashboard for rate limits.
-- **Large diffs are truncated**: prompts are capped at 2000 characters by design. Commit in smaller chunks or stage related files only.
+- **Large diffs are truncated**: the AI sees up to `maxDiffChars` characters of the diff (default 6000; raise it with `eckra config set maxDiffChars 12000`). Commit in smaller chunks or stage related files only.
 
 ## Contributing
 

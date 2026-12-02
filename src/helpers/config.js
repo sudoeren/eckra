@@ -40,6 +40,7 @@ const DEFAULT_CONFIG = {
   commitType: "conventional+body",
   subjectMaxLength: 50,
   maxDiffChars: 6000,
+  redactSecrets: true,
   locale: "en",
   timeout: 30000,
   aiInstruction:

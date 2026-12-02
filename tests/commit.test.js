@@ -269,4 +269,55 @@ describe("Commit flow (aicommits-style)", () => {
     expect(git.stageAll).not.toHaveBeenCalled();
     expect(git.createCommit).not.toHaveBeenCalled();
   });
+
+  describe("secret guard", () => {
+    const leaky = [
+      "--- a/a.js",
+      "+++ b/a.js",
+      "@@ -0,0 +1 @@",
+      '+const k = "AKIA' + 'ABCDEFGHIJKLMNOP";',
+    ].join("\n");
+    let logSpy;
+
+    beforeEach(() => {
+      logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+      git.getStagedDiff.mockResolvedValue(leaky);
+    });
+
+    afterEach(() => logSpy.mockRestore());
+
+    test("asks before committing and stops when declined", async () => {
+      screen.prompt.mockResolvedValueOnce({ proceed: false });
+
+      await doCommit(null, {});
+
+      expect(screen.prompt.mock.calls[0][0][0].name).toBe("proceed");
+      expect(ai.generateCommitSuggestions).not.toHaveBeenCalled();
+      expect(git.createCommit).not.toHaveBeenCalled();
+    });
+
+    test("commits when the user accepts", async () => {
+      screen.prompt
+        .mockResolvedValueOnce({ proceed: true })
+        .mockResolvedValueOnce({ confirm: true });
+
+      await doCommit(null, {});
+
+      expect(git.createCommit).toHaveBeenCalled();
+    });
+
+    test("--yes refuses instead of committing a secret", async () => {
+      await doCommit(null, { yes: true });
+
+      expect(screen.prompt).not.toHaveBeenCalled();
+      expect(git.createCommit).not.toHaveBeenCalled();
+    });
+
+    test("--no-commit only generates, so it does not warn", async () => {
+      await doCommit(null, { noCommit: true });
+
+      expect(screen.prompt).not.toHaveBeenCalled();
+      expect(ai.generateCommitSuggestions).toHaveBeenCalled();
+    });
+  });
 });
