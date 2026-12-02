@@ -230,46 +230,78 @@ async function resolveFile(file) {
   if (choice === "ours") await acceptOurs(file);
   if (choice === "theirs") await acceptTheirs(file);
   if (choice === "both") await acceptBoth(file);
-  if (choice === "manual") {
-    const editor =
-      process.env.EDITOR || (process.platform === "win32" ? "notepad" : "code");
-    console.log(s.muted(`  Opening ${editor}...`));
-    // EDITOR may include flags (e.g. "code --wait"); split it ourselves
-    // instead of routing through a shell, so a crafted value can't inject
-    // commands.
-    const launch = (target) => {
-      const [bin, ...args] = editor.trim().split(/\s+/);
-      return execFile(bin, [...args, target], { stdio: "inherit" });
-    };
-    try {
-      await new Promise((resolve, reject) => {
-        const child = launch(file);
-        child.on("close", resolve);
-        child.on("error", reject);
-      });
-    } catch (err) {
-      console.log(s.error(`  Could not launch ${editor}: ${err.message}`));
-      console.log(
-        s.muted(
-          `  Resolve the conflicts in ${file} manually, then run: git add ${file}`
-        )
-      );
-      return;
-    }
+  if (choice === "manual") await resolveManually(file);
+}
 
-    await prompt([
-      {
-        type: "input",
-        name: "done",
-        message: s.success(
-          "  Press Enter once you saved the file and resolved conflicts..."
-        ),
-      },
-    ]);
+/**
+ * The editor git itself would use: GIT_EDITOR, core.editor, VISUAL, EDITOR,
+ * then git's built-in default. Falls back to VISUAL/EDITOR or a platform
+ * default when git can't answer.
+ */
+async function resolveEditor() {
+  try {
+    const out = await new Promise((resolve, reject) =>
+      execFile("git", ["var", "GIT_EDITOR"], (err, stdout) =>
+        err ? reject(err) : resolve(stdout)
+      )
+    );
+    if (out.trim()) return out.trim();
+  } catch {}
+  return (
+    process.env.VISUAL ||
+    process.env.EDITOR ||
+    (process.platform === "win32" ? "notepad" : "vi")
+  );
+}
 
-    // After manual edit, we should add the file to mark as resolved
-    await stageFiles([file]);
+function hasConflictMarkers(content) {
+  return parseConflicts(content).segments.some((x) => x.type === "conflict");
+}
+
+async function resolveManually(file) {
+  const editor = await resolveEditor();
+  console.log(s.muted(`  Opening ${editor}...`));
+  // The editor may include flags (e.g. "code --wait"); split it ourselves
+  // instead of routing through a shell, so a crafted value can't inject
+  // commands.
+  const [bin, ...args] = editor.trim().split(/\s+/);
+  try {
+    await new Promise((resolve, reject) => {
+      const child = execFile(bin, [...args, file], { stdio: "inherit" });
+      child.on("close", resolve);
+      child.on("error", reject);
+    });
+  } catch (err) {
+    console.log(s.error(`  Could not launch ${editor}: ${err.message}`));
+    console.log(
+      s.muted(
+        `  Resolve the conflicts in ${file} manually, then run: git add ${file}`
+      )
+    );
+    return;
   }
+
+  await prompt([
+    {
+      type: "input",
+      name: "done",
+      message: s.success(
+        "  Press Enter once you saved the file and resolved conflicts..."
+      ),
+    },
+  ]);
+
+  // Don't mark the file resolved while conflict markers are still in it.
+  const content = await readConflictedFile(file);
+  if (content != null && hasConflictMarkers(content)) {
+    console.log(
+      s.warning(`  ${file} still contains conflict markers; it was not staged.`)
+    );
+    await pause();
+    return;
+  }
+
+  await stageFiles([file]);
 }
 
 module.exports = { doConflict };

@@ -3,6 +3,9 @@ const git = require("../src/helpers/git");
 const screen = require("../src/ui/screen");
 const common = require("../src/ui/common");
 const ai = require("../src/helpers/ai");
+const childProcess = require("child_process");
+
+jest.mock("child_process", () => ({ execFile: jest.fn() }));
 
 jest.mock("../src/helpers/git", () => ({
   getConflictDetails: jest.fn(),
@@ -189,6 +192,56 @@ describe("Conflict Resolver", () => {
 
       expect(ai.generateConflictResolution).not.toHaveBeenCalled();
       expect(git.acceptTheirs).toHaveBeenCalledWith("a.js");
+    });
+  });
+
+  describe("manual resolution", () => {
+    let logSpy;
+
+    beforeEach(() => {
+      logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+      git.getConflictDetails.mockResolvedValue(["a.js"]);
+      git.getConflictedDiff.mockResolvedValue("");
+      childProcess.execFile.mockImplementation((bin, args, opts, cb) => {
+        if (bin === "git") {
+          (typeof opts === "function" ? opts : cb)(null, "myedit --wait\n");
+          return {};
+        }
+        return {
+          on: (event, handler) => event === "close" && handler(0),
+        };
+      });
+      screen.prompt
+        .mockResolvedValueOnce({ action: "each" })
+        .mockResolvedValueOnce({ choice: "manual" })
+        .mockResolvedValueOnce({ done: "" });
+    });
+
+    afterEach(() => {
+      logSpy.mockRestore();
+    });
+
+    test("opens git's editor without a shell and stages the clean file", async () => {
+      git.readConflictedFile.mockResolvedValue("const b = 3;\n");
+
+      await doConflict();
+
+      expect(childProcess.execFile).toHaveBeenCalledWith(
+        "myedit",
+        ["--wait", "a.js"],
+        { stdio: "inherit" }
+      );
+      expect(git.stageFiles).toHaveBeenCalledWith(["a.js"]);
+    });
+
+    test("does not stage a file that still has conflict markers", async () => {
+      git.readConflictedFile.mockResolvedValue(
+        "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n"
+      );
+
+      await doConflict();
+
+      expect(git.stageFiles).not.toHaveBeenCalled();
     });
   });
 });
