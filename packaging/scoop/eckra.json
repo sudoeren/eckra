@@ -1,13 +1,13 @@
 {
   "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "description": "AI-powered Git management CLI",
   "homepage": "https://github.com/sudoeren/eckra",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/sudoeren/eckra/releases/download/v1.6.2/eckra-win-x64.exe#/eckra.exe",
-      "hash": "5cd4bca29f88ae53d54639788d29b1f6e78323b89ee308b690690fe64fc0fc78"
+      "url": "https://github.com/sudoeren/eckra/releases/download/v1.7.0/eckra-win-x64.exe#/eckra.exe",
+      "hash": "ff7a6786f4e78427ad0ce04c5baf92b1c7c1d4b32e9083fb06ba7a05b21f8d51"
     }
   },
   "bin": "eckra.exe",

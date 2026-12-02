@@ -1,8 +1,8 @@
 class Eckra < Formula
   desc "AI-powered Git management CLI"
   homepage "https://github.com/sudoeren/eckra"
-  url "https://registry.npmjs.org/eckra/-/eckra-1.6.2.tgz"
-  sha256 "1fecdde297714c1c97d3d1acf8ce2b10d861abda18197b8bb72853a8c5663adb"
+  url "https://registry.npmjs.org/eckra/-/eckra-1.7.0.tgz"
+  sha256 "c0019d6f65117a9fd025aa035130302fa6ed085feac5f7e092300ab262fddac0"
   license "MIT"
   head "https://github.com/sudoeren/eckra.git", branch: "master"
 
