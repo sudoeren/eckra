@@ -1,7 +1,5 @@
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
 const { execFile } = require("child_process");
+const { withTempFile } = require("./tmp");
 
 // Thin wrappers around the GitHub CLI. `gh` is an optional runtime
 // dependency: callers check isGhAvailable() and fall back when it is missing.
@@ -54,17 +52,10 @@ async function runGhOrExplain(args) {
  * receives the file path and returns the gh arguments.
  */
 async function runGhWithBody(body, buildArgs) {
-  const bodyFile = path.join(
-    os.tmpdir(),
-    `eckra_gh_${process.pid}_${Date.now()}.md`
-  );
-
-  try {
-    fs.writeFileSync(bodyFile, body || "", { mode: 0o600 });
-    return await runGhOrExplain(buildArgs(bodyFile));
-  } finally {
-    if (fs.existsSync(bodyFile)) fs.unlinkSync(bodyFile);
-  }
+  return withTempFile(body || "", (file) => runGhOrExplain(buildArgs(file)), {
+    prefix: "eckra-gh-",
+    name: "body.md",
+  });
 }
 
 /**

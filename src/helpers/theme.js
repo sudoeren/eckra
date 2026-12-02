@@ -182,15 +182,15 @@ function readProcessInfo(pid, platform) {
   }
 
   try {
-    const { execSync } = require("child_process");
-    const name = execSync(`ps -o comm= -p ${procPid}`, {
+    const { execFileSync } = require("child_process");
+    const name = execFileSync("ps", ["-o", "comm=", "-p", String(procPid)], {
       stdio: ["pipe", "pipe", "ignore"],
       timeout: 1000,
     })
       .toString()
       .trim();
     if (!name) return null;
-    const ppidOut = execSync(`ps -o ppid= -p ${procPid}`, {
+    const ppidOut = execFileSync("ps", ["-o", "ppid=", "-p", String(procPid)], {
       stdio: ["pipe", "pipe", "ignore"],
       timeout: 1000,
     })

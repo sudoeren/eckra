@@ -1,5 +1,6 @@
 const { simpleGit } = require("simple-git");
 const path = require("path");
+const { withTempFile } = require("./tmp");
 
 let _git = null;
 
@@ -680,24 +681,21 @@ async function acceptBoth(file) {
  * Apply a patch string to the index (staged area)
  */
 async function applyPatchString(patchContent) {
-  const fs = require("fs");
-  const os = require("os");
-
-  const tempFile = path.join(os.tmpdir(), `eckra_patch_${Date.now()}.diff`);
-
   try {
-    fs.writeFileSync(tempFile, patchContent);
-    await getGit().raw([
-      "apply",
-      "--cached",
-      "--ignore-space-change",
-      "--whitespace=nowarn",
-      tempFile,
-    ]);
-    fs.unlinkSync(tempFile);
+    await withTempFile(
+      patchContent,
+      (file) =>
+        getGit().raw([
+          "apply",
+          "--cached",
+          "--ignore-space-change",
+          "--whitespace=nowarn",
+          file,
+        ]),
+      { prefix: "eckra-patch-", name: "changes.diff" }
+    );
     return true;
   } catch (error) {
-    if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
     throw new Error("Failed to apply patch: " + error.message);
   }
 }
