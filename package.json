@@ -55,7 +55,7 @@
     "commander": "15.1.0",
     "diff": "^9.0.0",
     "eastasianwidth": "^0.3.0",
-    "inquirer": "^13.4.3",
+    "inquirer": "^15.0.0",
     "ora": "^10.0.0",
     "simple-git": "^4.0.2"
   },
